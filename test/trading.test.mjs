@@ -402,3 +402,37 @@ test("CLI validates usage, emits schemas, requires explicit --live and prints fe
     /Siebly referral code and can approve a 0.1% builder fee/,
   );
 });
+
+test("live-data runner exercises every keyless venue without writes", async () => {
+  const { targetFor, checkVenue } = await import("../scripts/public-check.mjs");
+  const tools = createTradingTools({ live: false, maxOrderNotionalUsd: 500 });
+  for (const exchange of exchanges) {
+    const target = targetFor(exchange);
+    select(exchange, target.market);
+    const logs = [];
+    assert.equal(
+      await checkVenue(tools, target, (line) => logs.push(JSON.parse(line))),
+      true,
+      exchange,
+    );
+    assert.equal(logs.length, 6);
+    assert.ok(
+      requests.every((r) => r.method === "GET" || r.path.endsWith("/info")),
+    );
+  }
+});
+test("keyless examples execute against loopback", async () => {
+  for (const [exchange, file] of [
+    ["coinbase", "quotes"],
+    ["kraken", "preview"],
+  ]) {
+    select(exchange);
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      ["--import", "./test/preload.mjs", "examples/" + file + ".mjs"],
+      { env: { ...process.env, MOCK_URL: endpoint.baseUrl }, timeout: 10000 },
+    );
+    for (const row of stdout.trim().split("\n"))
+      assert.equal(success(JSON.parse(row)).dryRun, true);
+  }
+});

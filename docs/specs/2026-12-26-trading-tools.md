@@ -17,3 +17,9 @@ All ten clients support depth, quotes, rules, previews and supported account and
 ## Test plan
 
 Exercise real clients against loopback with ephemeral credentials, checking attribution, decimal calculations, caps, ownership, failure handling and CLI behavior. Run typecheck, build, formatting, offline tests and a temporary package install. Gate external keyless checks behind VERCEL_AI_TOOLS_LIVE_DATA=1 and keep production APIs out of local verification.
+
+## Verification and implementation notes
+
+- Market requests use protected immediate-or-cancel limits at the worst required L2 price. Reserve cumulative and open capacity before signing, including unknown outcomes.
+- The Bitget v2 spot market methods require credentials, so use v3 public spot data. Use the SDK asset resolver for Hyperliquid.
+- Add a testnet-only option for external verification under the no-production rule. Keep the default opt-in public suite across all ten venues and test its calls on loopback.
