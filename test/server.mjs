@@ -39,7 +39,7 @@ const server = http.createServer(async (req, res) => {
   };
   requests.push(call);
   res.setHeader("content-type", "application/json");
-  if (fail) {
+  if (fail === true || fail === req.method) {
     res.statusCode = 400;
     res.end(JSON.stringify({ message: process.env.BINANCE_API_SECRET }));
     return;

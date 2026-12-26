@@ -59,7 +59,28 @@ export function normalize(symbol: string) {
   check(m, "SYMBOL", "Use a base asset followed by USD, USDT or USDC.");
   return (m[1] === "XBT" ? "BTC" : m[1]) + "/" + m[2];
 }
-export const network = { timeout: 8000, maxRedirects: 0 };
+// Axios timeouts cover inactivity. Also bound DNS and slow responses.
+export const network = {
+  timeout: 8000,
+  maxRedirects: 0,
+  get signal() {
+    return AbortSignal.timeout(12000);
+  },
+};
+// Some SDKs install global request logging at import time.
+function hasTracing() {
+  return [
+    "GATETRACE",
+    "KUCOINTRACE",
+    "CBTRACE",
+    "KRAKENTRACE",
+    "HTXTRACE",
+    "BYBITTRACE",
+    "BITGETTRACE",
+  ].some((name) => process.env[name]);
+}
+const tracingAtImport = hasTracing();
+
 // Internal transport configuration for tests. Never exposed as a tool input.
 export const endpoint: { baseUrl?: string } = {};
 export function required(name: string) {
@@ -72,6 +93,17 @@ export function required(name: string) {
   return value;
 }
 export function context(t: Target, auth: boolean) {
+  check(
+    !tracingAtImport && !hasTracing(),
+    "TRACE_ENABLED",
+    "Disable SDK request tracing before using trading tools.",
+  );
+  if (auth && endpoint.baseUrl)
+    check(
+      new URL(endpoint.baseUrl).hostname === "127.0.0.1",
+      "CONFIG",
+      "Private requests cannot use a custom host.",
+    );
   const { exchange, market } = t;
   const [base, quote] = t.symbol.split("/");
   const linear = market === "linear";

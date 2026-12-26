@@ -109,7 +109,7 @@ function define<S extends z.ZodObject, R extends object>(
   description: string,
   inputSchema: S,
   run: (input: z.output<S>, live: boolean) => Promise<R>,
-  enabled = false,
+  mode: "preview" | "account" | "write" = "preview",
 ) {
   const execute = async (input: z.output<S>) => {
     let live = false;
@@ -117,9 +117,8 @@ function define<S extends z.ZodObject, R extends object>(
       const parsed = inputSchema.safeParse(input);
       check(parsed.success, "INVALID_ARGUMENTS", "Invalid tool arguments.");
       live =
-        enabled &&
-        (!("confirmLive" in inputSchema.shape) ||
-          parsed.data.confirmLive === true);
+        mode === "account" ||
+        (mode === "write" && parsed.data.confirmLive === true);
       const data = await run(parsed.data, live);
       return { ok: true as const, dryRun: !live, ...data };
     } catch (e) {
@@ -193,9 +192,19 @@ export function createTradingTools(options: TradingOptions = {}) {
         );
         const read = connect(t, true)[method];
         check(read, "UNSUPPORTED", "Positions require a linear market.");
-        return { ...t, data: clean(await read()) };
+        const data = clean(await read());
+        if (t.exchange === "kraken") {
+          const response = z
+            .object({
+              error: z.array(z.string()).optional(),
+              result: z.unknown(),
+            })
+            .parse(data);
+          check(!response.error?.length && response.result !== "error");
+        }
+        return { ...t, data };
       },
-      enabled,
+      enabled ? "account" : "preview",
     );
   }
   function prepare(input: z.output<typeof place>, live: boolean) {
@@ -306,7 +315,7 @@ export function createTradingTools(options: TradingOptions = {}) {
       "Preview by default. Submit only in live mode with confirmLive true. Market uses protected IOC.",
       place,
       prepare,
-      enabled,
+      enabled ? "write" : "preview",
     ),
     cancel_order: define(
       "Preview cancellation of an owned client order ID. Requires live mode and confirmLive true to send.",
@@ -327,7 +336,7 @@ export function createTradingTools(options: TradingOptions = {}) {
           }
           return { ...t, clientOrderId };
         }),
-      enabled,
+      enabled ? "write" : "preview",
     ),
   };
 }

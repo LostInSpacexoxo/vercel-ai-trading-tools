@@ -245,6 +245,17 @@ for (const exchange of exchanges)
           (await live.cancel_order.execute(cancel)).error.code,
           "NOT_OWNED",
         );
+        const marketResult = success(
+          await live.place_order.execute({
+            ...t,
+            ...marketOrder,
+            confirmLive: true,
+          }),
+        );
+        attribution(exchange, market === "linear", marketResult.clientOrderId);
+        const wire = JSON.stringify(requests.at(-1).params);
+        assert.ok(/ioc/i.test(wire));
+        assert.ok(wire.includes("101"));
       },
     );
   }
@@ -434,5 +445,71 @@ test("keyless examples execute against loopback", async () => {
     );
     for (const row of stdout.trim().split("\n"))
       assert.equal(success(JSON.parse(row)).dryRun, true);
+  }
+});
+
+test("unacknowledged writes reserve capacity but never grant cancellation", async () => {
+  const t = select("binance");
+  const journalPath = join(dir, "uncertain.jsonl");
+  const tools = createTradingTools({
+    live: true,
+    maxOpenOrders: 1,
+    journalPath,
+  });
+  const order = { ...t, ...limit, confirmLive: true };
+  failing("POST");
+  try {
+    const result = await tools.place_order.execute(order);
+    assert.equal(result.error.code, "REQUEST_FAILED");
+    assert.equal(result.dryRun, false);
+  } finally {
+    failing(false);
+  }
+  const { clientOrderId } = JSON.parse(readFileSync(journalPath, "utf8"));
+  assert.equal(
+    (
+      await tools.cancel_order.execute({
+        ...t,
+        clientOrderId,
+        confirmLive: true,
+      })
+    ).error.code,
+    "NOT_OWNED",
+  );
+  assert.equal((await tools.place_order.execute(order)).error.code, "OPEN_CAP");
+  assert.equal(requests.filter((r) => r.method === "POST").length, 1);
+});
+
+test("factory snapshots environment opt-in and explicit false has priority", async () => {
+  const t = select("binance");
+  process.env.VERCEL_AI_TRADING_LIVE = "1";
+  const enabled = createTradingTools();
+  const disabled = createTradingTools({ live: false });
+  delete process.env.VERCEL_AI_TRADING_LIVE;
+  const input = { ...t, ...limit, confirmLive: true };
+  assert.equal(success(await disabled.place_order.execute(input)).dryRun, true);
+  assert.equal(success(await enabled.place_order.execute(input)).dryRun, false);
+  process.env.BYBITTRACE = "1";
+  try {
+    assert.equal(
+      (await enabled.place_order.execute(input)).error.code,
+      "TRACE_ENABLED",
+    );
+  } finally {
+    delete process.env.BYBITTRACE;
+  }
+  assert.equal(requests.filter((r) => r.method === "POST").length, 1);
+});
+
+test("CLI only accepts a complete live data opt-in", async () => {
+  try {
+    await promisify(execFile)(
+      process.execPath,
+      ["scripts/live.mjs", "--unexpected"],
+      { env: { ...process.env, VERCEL_AI_TOOLS_LIVE_DATA: "1" } },
+    );
+    assert.fail();
+  } catch (error) {
+    assert.equal(error.code, 2);
   }
 });
