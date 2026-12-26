@@ -8,8 +8,10 @@ ESM tools for live market data, decimal order calculations and guarded trading w
 
 ## Install and run
 
+Install from GitHub (Node.js 20+):
+
 ```sh
-npm install vercel-ai-trading-tools
+npm install git+https://github.com/LostInSpacexoxo/vercel-ai-trading-tools.git
 npx vercel-ai-trading-tools --help
 npx vercel-ai-trading-tools tools
 npx vercel-ai-trading-tools call get_quote --args '{"exchange":"binance","symbol":"BTC/USDT"}'
@@ -18,7 +20,14 @@ node node_modules/vercel-ai-trading-tools/examples/quotes.mjs
 node node_modules/vercel-ai-trading-tools/examples/preview.mjs
 ```
 
-To install from GitHub with npm's build scripts enabled, run `npm install github:LostInSpacexoxo/vercel-ai-trading-tools`.
+Or clone and build locally:
+
+```sh
+git clone https://github.com/LostInSpacexoxo/vercel-ai-trading-tools.git
+cd vercel-ai-trading-tools
+npm install
+node dist/cli.js --help
+```
 
 CLI output captured with the Binance client pointed at its spot testnet during verification. The installed CLI uses the SDK's default exchange host. Prices change.
 
