@@ -1,7 +1,7 @@
 import { MainClient, USDMClient } from "binance";
 import { RestClientV5 } from "bybit-api";
 import { RestClient as OKX } from "okx-api";
-import { RestClientV2 } from "bitget-api";
+import { RestClientV2, RestClientV3 } from "bitget-api";
 import { check, decimal, rules, unit } from "./math.js";
 import {
   type Context,
@@ -261,25 +261,26 @@ export function bitget({ base, quote, linear, options }: Context): Venue {
         c.futuresCancelOrder({ ...params, clientOid: o.clientOrderId }),
     };
   }
+  // The v2 spot market helpers require credentials. V3 exposes public equivalents.
+  const market = new RestClientV3({ baseUrl: options.baseUrl }, network);
+  const params = { symbol, category: "SPOT" } as const;
   return {
-    last: async () => (await c.getSpotTicker({ symbol })).data[0].lastPr,
-    depth: async (limit) =>
-      (
-        await c.getSpotOrderBookDepth({
-          symbol,
-          limit: String(limit),
-          type: "step0",
-        })
-      ).data,
+    last: async () => (await market.getTickers(params)).data[0].lastPrice,
+    depth: async (limit) => {
+      const { b, a } = (
+        await market.getOrderBook({ ...params, limit: String(limit) })
+      ).data;
+      return { bids: b, asks: a };
+    },
     rules: async () => {
-      const x = (await c.getSpotSymbolInfo({ symbol })).data.find(
+      const x = (await market.getInstruments(params)).data.find(
         (i) => i.symbol === symbol,
       )!;
       return rules(
         unit(x.pricePrecision),
         unit(x.quantityPrecision),
-        x.minTradeUSDT,
-        x.minTradeAmount,
+        x.minOrderAmount,
+        x.minOrderQty,
       );
     },
     balances: () => c.getSpotAccountAssets(),
