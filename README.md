@@ -2,7 +2,8 @@
 
 ESM tools for live market data, decimal order calculations and guarded trading with the Vercel AI SDK. Node.js 20+, AI SDK 6.x and Zod 4.x. Orders default to previews.
 
-> **Hyperliquid fee notice**  
+> **Hyperliquid fee notice**
+>
 > `@siebly/hyperliquid-api` sets the Siebly referral code and can approve a 0.1% builder fee.
 
 ## Install and run
